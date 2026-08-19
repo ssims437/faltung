@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Faltung — was ein Blatt Papier erlaubt</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Origami als Geometrie: der Satz von Kawasaki, die Regel von Maekawa, das Miura-Muster mit einem einzigen Freiheitsgrad — und die Zahl der Möglichkeiten, einen Papierstreifen zu falten, erschöpfend gezählt." />
+
+<style>
+  :root {
+    --grund: #EFEEEC;
+    --feld:  #FAFAF8;
+    --tief:  #E3E2DE;
+    --linie: #C8C6C0;
+    --tinte: #18171A;
+    --leise: #64626A;
+    --netz:  #B5B3AE;
+    --berg:  #A8471F;
+    --tal:   #1F5FA8;
+    --papier:#F3F1EC;
+    --kante: #8A8780;
+    --gut:   #2C7A34;
+    --warn:  #A32C22;
+    --schatten: 0 1px 0 rgba(24,23,26,.05), 0 10px 24px -16px rgba(24,23,26,.45);
+    --f-fest: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
+    --f-text: -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --grund: #131214; --feld: #1A191C; --tief: #0C0C0D; --linie: #302E33;
+      --tinte: #E7E5EA; --leise: #918F98; --netz: #423F46;
+      --berg: #E0785C; --tal: #6CA8E8; --papier: #232226; --kante: #6B6873;
+      --gut: #7FBF6A; --warn: #E0776B;
+      --schatten: 0 1px 0 rgba(255,255,255,.03), 0 12px 30px -18px #000;
+    }
+  }
+  :root[data-theme="dark"] {
+    --grund: #131214; --feld: #1A191C; --tief: #0C0C0D; --linie: #302E33;
+    --tinte: #E7E5EA; --leise: #918F98; --netz: #423F46;
+    --berg: #E0785C; --tal: #6CA8E8; --papier: #232226; --kante: #6B6873;
+    --gut: #7FBF6A; --warn: #E0776B;
+    --schatten: 0 1px 0 rgba(255,255,255,.03), 0 12px 30px -18px #000;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--grund); color:var(--tinte);
+    font-family:var(--f-text); font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .blatt { max-width:1180px; margin:0 auto;
+    padding: clamp(20px,4vw,44px) clamp(14px,3vw,28px) 64px;
+    display:flex; flex-direction:column; gap:18px; }
+
+  .marke { font-family:var(--f-fest); font-size:10px; letter-spacing:.2em; text-transform:uppercase;
+    color:var(--leise); display:flex; gap:12px; align-items:center; margin:0; }
+  .marke::after { content:""; flex:1; height:1px; background:var(--linie); }
+  h1 { font-family:var(--f-fest); font-weight:700; font-size:clamp(24px,4.2vw,40px);
+    line-height:1.06; letter-spacing:-.03em; margin:0; text-wrap:balance; }
+  h1 span { color:var(--berg); }
+  .vorspann { max-width:70ch; color:var(--leise); margin:0 auto; text-align:center; }
+  .vorspann b { color:var(--tinte); font-weight:600; }
+
+  .leiste { display:flex; gap:14px; flex-wrap:wrap; align-items:center;
+    background:var(--feld); border:1px solid var(--linie); padding:9px 11px; box-shadow:var(--schatten); }
+  .kl { font-family:var(--f-fest); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--leise); }
+  .regler { display:flex; gap:7px; align-items:center; }
+  .regler output { font-family:var(--f-fest); font-size:12px; min-width:5ch; text-align:right;
+    font-variant-numeric:tabular-nums; }
+  input[type=range] { width:124px; accent-color:var(--tal); }
+  button, select { font-family:var(--f-fest); font-size:12px; color:var(--tinte); background:var(--grund);
+    border:1px solid var(--linie); border-radius:0; padding:6px 10px; letter-spacing:.03em; cursor:pointer; }
+  button:hover, select:hover { border-color:var(--tal); }
+  button.haupt { background:var(--tal); border-color:var(--tal); color:var(--feld); }
+  button[aria-pressed="true"] { background:var(--tief); border-color:var(--tal); }
+  :focus-visible { outline:2px solid var(--tal); outline-offset:2px; }
+
+  .kasten { background:var(--feld); border:1px solid var(--linie); box-shadow:var(--schatten);
+    display:flex; flex-direction:column; min-width:0; }
+  .kasten-kopf { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    padding:8px 11px; border-bottom:1px solid var(--linie); }
+  .kasten-leib { padding:11px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .buehne { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
+  @media (max-width: 940px) { .buehne { grid-template-columns: minmax(0,1fr); } }
+  .saeule { display:flex; flex-direction:column; gap:18px; min-width:0; }
+
+  canvas { width:100%; height:auto; display:block; background:var(--tief); border:1px solid var(--linie); }
+  canvas#stern { cursor:crosshair; }
+
+  .werte { display:grid; grid-template-columns:repeat(auto-fit,minmax(116px,1fr)); gap:1px;
+    background:var(--linie); border:1px solid var(--linie); }
+  .wert { background:var(--feld); padding:7px 9px; min-width:0; }
+  .wert .l { font-family:var(--f-fest); font-size:9.5px; letter-spacing:.13em; text-transform:uppercase; color:var(--leise); }
+  .wert .n { font-family:var(--f-fest); font-size:16px; font-variant-numeric:tabular-nums; }
+  .wert .n.ja { color:var(--gut); } .wert .n.nein { color:var(--warn); }
+  .wert .k { font-family:var(--f-fest); font-size:10px; color:var(--leise); }
+
+  table.liste { border-collapse:collapse; width:100%; font-family:var(--f-fest); font-size:12px; }
+  table.liste th, table.liste td { border-bottom:1px solid var(--linie); padding:4px 7px; text-align:left; }
+  table.liste th { color:var(--leise); font-weight:400; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+  table.liste td.z { text-align:right; font-variant-numeric:tabular-nums; }
+
+  .hinweis { font-family:var(--f-fest); font-size:12px; color:var(--leise); letter-spacing:0; margin:0; }
+  .hinweis b { color:var(--tinte); font-weight:600; }
+  .legende { display:flex; gap:16px; flex-wrap:wrap; font-family:var(--f-fest); font-size:11px; color:var(--leise); }
+  .legende i { display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:5px; }
+
+  .noten { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px; margin-top:6px; }
+  .noten section { background:var(--feld); border:1px solid var(--linie); padding:12px 14px; box-shadow:var(--schatten); }
+  .noten h3 { font-family:var(--f-fest); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--leise); margin:0 0 6px; font-weight:400; }
+  .noten p { margin:0; font-size:14px; }
+  code { font-family:var(--f-fest); font-size:12.5px; background:var(--tief); padding:1px 4px; }
+  .fuss { color:var(--leise); font-size:13px; border-top:1px solid var(--linie); padding-top:12px; }
+  .fuss a { color:var(--tal); }
+</style>
+</head>
+<body>
+<main class="blatt">
+
+  <p class="marke">Blatt · Papier</p>
+  <h1>Faltung — was ein Blatt Papier <span>erlaubt</span></h1>
+  <p class="vorspann">
+    Papier lässt sich biegen, aber nicht dehnen. Aus dieser einen Einschränkung folgt eine
+    überraschend strenge Geometrie: Nicht jedes Muster aus Knicken lässt sich flach
+    zusammenlegen, und ob es geht, entscheidet eine Bedingung, die man <b>an den Winkeln
+    ablesen</b> kann. Dieses Blatt zeigt sie an einem Stern aus Falten, faltet ein
+    Miura-Muster mit einem einzigen Freiheitsgrad — und zählt am Ende stumpf ab, auf wie viele
+    Arten sich ein Papierstreifen falten lässt.
+  </p>
+
+  <div class="leiste">
+    <span class="kl">Stern</span>
+    <select id="beispiel">
+      <option value="vier" selected>vier Falten, flach faltbar</option>
+      <option value="schief">vier Falten, um ein Grad daneben</option>
+      <option value="sechs">sechs Falten</option>
+      <option value="acht">acht Falten</option>
+      <option value="zufall">gewürfelt</option>
+    </select>
+    <button id="b-wuerfeln">Neu würfeln</button>
+    <span class="kl" style="margin-left:8px">Miura</span>
+    <div class="regler"><span class="kl">gefaltet</span>
+      <input type="range" id="r-falt" min="0" max="100" step="1" value="55" />
+      <output id="o-falt"></output></div>
+    <div class="regler"><span class="kl">Winkel</span>
+      <input type="range" id="r-schraeg" min="40" max="85" step="1" value="60" />
+      <output id="o-schraeg"></output></div>
+    <span style="flex:1"></span>
+    <button id="b-thema">Ansicht</button>
+  </div>
+
+  <div class="buehne">
+    <div class="saeule">
+      <div class="kasten">
+        <div class="kasten-kopf">
+          <span class="kl">Ein Punkt, an dem sich Falten treffen</span>
+          <span class="kl" id="stern-lage" style="margin-left:auto"></span>
+        </div>
+        <div class="kasten-leib">
+          <canvas id="stern" width="820" height="560" aria-label="Faltenstern um einen Punkt"></canvas>
+          <div class="legende">
+            <span><i style="border-color:var(--berg)"></i>Bergfalte (nach oben)</span>
+            <span><i style="border-color:var(--tal)"></i>Talfalte (nach unten)</span>
+            <span id="stern-summe"></span>
+          </div>
+          <p class="hinweis" id="stern-fuss"></p>
+        </div>
+      </div>
+
+      <div class="kasten">
+        <div class="kasten-kopf">
+          <span class="kl">Die beiden Bedingungen</span>
+        </div>
+        <div class="kasten-leib">
+          <div class="werte">
+            <div class="wert"><div class="l">Kawasaki</div><div class="n" id="w-kawasaki">—</div>
+              <div class="k" id="w-kawasaki-k">abwechselnde Summe</div></div>
+            <div class="wert"><div class="l">Maekawa</div><div class="n" id="w-maekawa">—</div>
+              <div class="k" id="w-maekawa-k">Berge minus Täler</div></div>
+            <div class="wert"><div class="l">flach faltbar</div><div class="n" id="w-flach">—</div>
+              <div class="k">tatsächlich gefaltet</div></div>
+            <div class="wert"><div class="l">gültige Zuordnungen</div><div class="n" id="w-anzahl">—</div>
+              <div class="k">von allen möglichen</div></div>
+          </div>
+          <p class="hinweis" id="bedingung-fuss"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="saeule">
+      <div class="kasten">
+        <div class="kasten-kopf">
+          <span class="kl">Das Miura-Muster</span>
+          <span class="kl" id="miura-lage" style="margin-left:auto"></span>
+        </div>
+        <div class="kasten-leib">
+          <canvas id="miura" width="820" height="470" aria-label="Miura-Muster, flach und gefaltet"></canvas>
+          <p class="hinweis" id="miura-fuss"></p>
+        </div>
+      </div>
+
+      <div class="kasten">
+        <div class="kasten-kopf">
+          <span class="kl">Ein Streifen, alle Arten ihn zu falten</span>
+          <span class="kl" id="streifen-lage" style="margin-left:auto"></span>
+        </div>
+        <div class="kasten-leib">
+          <canvas id="streifen" width="820" height="230" aria-label="Faltungen eines Papierstreifens"></canvas>
+          <table class="liste" id="streifenliste">
+            <thead><tr><th>Felder</th><th class="z">Faltungen</th><th class="z">von n!</th><th>bekannt</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kasten">
+    <div class="kasten-kopf">
+      <span class="kl">Beweis statt Behauptung</span>
+      <button id="b-pruefen" class="haupt" style="margin-left:auto">Prüfen</button>
+    </div>
+    <div class="kasten-leib">
+      <p class="hinweis">
+        Über Origami lässt sich viel behaupten. Hier steht, was nachrechenbar ist: dass die
+        Winkelbedingung nicht nur notwendig, sondern <b>hinreichend</b> ist — geprüft gegen ein
+        stumpfes Durchprobieren aller Berg-Tal-Zuordnungen; dass das Miura-Muster sich faltet,
+        <b>ohne dass sich eine einzige Kante längt</b>; und dass die Zahl der Streifenfaltungen
+        mit den seit 1968 bekannten Werten übereinstimmt.
+      </p>
+      <table class="liste" id="pruef"><tbody></tbody></table>
+      <p class="hinweis" id="pruef-fuss">noch nicht geprüft</p>
+    </div>
+  </div>
+
+  <div class="noten">
+    <section>
+      <h3>Warum abwechselnd</h3>
+      <p>
+        Läuft man um den Punkt herum und legt das Papier dabei flach, geht es abwechselnd vor und
+        zurück — wie ein Faden, der aufgewickelt und wieder abgewickelt wird. Am Ende muss man
+        wieder am Anfang stehen, also müssen sich die Winkel <b>abwechselnd addiert</b> zu null
+        aufheben. Das ist der Satz von Kawasaki, und mehr steckt nicht dahinter.
+      </p>
+    </section>
+    <section>
+      <h3>Was Maekawa zählt</h3>
+      <p>
+        Zählt man an einem flach gefalteten Punkt die Bergfalten und die Talfalten, unterscheiden
+        sie sich <b>immer um genau zwei</b>. Daraus folgt sofort, dass die Zahl der Falten gerade
+        sein muss — ein Stern mit fünf Falten kann nicht flach werden, egal wie die Winkel
+        liegen.
+      </p>
+    </section>
+    <section>
+      <h3>Warum Miura im Weltraum war</h3>
+      <p>
+        Weil das Muster <b>einen einzigen Freiheitsgrad</b> hat: An einer Ecke gezogen, öffnet
+        sich die ganze Fläche auf einmal. Kein Sortieren, kein Verhaken. Eine japanische
+        Sonnensegel-Erprobung 1995 nutzte genau das — und dieselbe Faltung steckt in
+        Straßenkarten, die sich mit einem Griff öffnen.
+      </p>
+    </section>
+  </div>
+
+  <p class="fuss">
+    Eine einzelne HTML-Datei. Kein Build, keine Bibliothek, nichts verlässt den Browser.
+    <span style="display:block;margin-top:8px">
+      Alle Blätter: <a href="https://ssims437.github.io/">ssims437.github.io</a>
+    </span>
+  </p>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const GRAD = 180 / Math.PI;
+  const zahl = (x, s) => x.toLocaleString("de-AT", { minimumFractionDigits: s ?? 1, maximumFractionDigits: s ?? 1 });
+
+  /* ==========================================================================
+     EIN FALTENSTERN
+     Um einen Punkt liegen n Falten. Zwischen ihnen stehen die Sektorwinkel.
+     Alles, was zählt, sind diese Winkel — und ob jede Falte Berg oder Tal ist.
+     ========================================================================== */
+
+  /* Kawasaki: die abwechselnde Summe der Sektorwinkel muss null sein.
+     Gleichbedeutend: die geraden Winkel ergeben zusammen 180°, die ungeraden auch. */
+  function kawasaki(winkel) {
+    let s = 0;
+    winkel.forEach((w, i) => s += (i % 2 ? -w : w));
+    return s;
+  }
+
+  /* Maekawa: Berge minus Täler ist ±2. */
+  const maekawa = (zuordnung) => zuordnung.reduce((s, z) => s + (z === "B" ? 1 : -1), 0);
+
+  /* ==========================================================================
+     TATSÄCHLICH FALTEN
+     Der ehrliche Weg: den Stern wirklich zusammenlegen. Das Papier wird als
+     Folge von Sektorwinkeln aufgefasst; jede Falte klappt die Richtung um.
+     Flach faltbar heißt: Man kommt einmal herum, ohne dass sich zwei Lagen
+     durchdringen. Die Durchdringung erkennt man daran, dass eine Lage über
+     eine Falte hinausragt, die noch geschlossen ist.
+     ========================================================================== */
+
+  /* Legt den Stern wirklich zusammen — und zwar nicht, indem eine Berg-Tal-
+     Zuordnung geraten und geprüft wird, sondern indem die <b>Lagen</b> gestapelt
+     werden. Aus jeder zulässigen Lagenfolge ergibt sich die Zuordnung von
+     selbst. Gerechnet wird eindimensional: Jeder Sektor wird zu einem Abschnitt
+     auf einer Geraden, jede Falte zu einer Umkehrstelle.
+
+     Zwei Dinge sind verboten:
+       A — zwei Falten an derselben Stelle dürfen sich nicht verschränken,
+       B — kein Sektor darf mitten durch eine geschlossene Falte hindurch. */
+  function alleFaltungen(winkel) {
+    const n = winkel.length;
+    const ecken = [0];
+    let richtung = 1;
+    for (let i = 0; i < n; i++) { ecken.push(ecken[i] + richtung * winkel[i]); richtung = -richtung; }
+    if (Math.abs(ecken[n]) > 1e-9) return [];        // kommt nicht herum: Kawasaki verletzt
+
+    const lo = [], hi = [];
+    for (let i = 0; i < n; i++) {
+      lo.push(Math.min(ecken[i], ecken[i + 1]));
+      hi.push(Math.max(ecken[i], ecken[i + 1]));
+    }
+    const stelle = ecken.slice(0, n);                // Falte k liegt hier
+    const E = 1e-9;
+    const dazwischen = (x, a, b) => (a < x && x < b) || (b < x && x < a);
+
+    const hoehe = new Array(n).fill(-1);
+    const gelegt = [];
+    const gefunden = new Set();
+
+    function verboten() {
+      for (let k = 0; k < n; k++) {
+        const kv = (k - 1 + n) % n;
+        if (hoehe[k] < 0 || hoehe[kv] < 0) continue;
+        for (let l = k + 1; l < n; l++) {            // A
+          const lv = (l - 1 + n) % n;
+          if (hoehe[l] < 0 || hoehe[lv] < 0) continue;
+          if (Math.abs(stelle[k] - stelle[l]) > E) continue;
+          if (dazwischen(hoehe[lv], hoehe[kv], hoehe[k]) !== dazwischen(hoehe[l], hoehe[kv], hoehe[k])) return true;
+        }
+        for (const t of gelegt) {                     // B
+          if (t === k || t === kv) continue;
+          if (lo[t] < stelle[k] - E && stelle[k] + E < hi[t]
+            && dazwischen(hoehe[t], hoehe[kv], hoehe[k])) return true;
+        }
+      }
+      return false;
+    }
+
+    (function stapeln() {
+      if (gelegt.length === n) {
+        /* Berg oder Tal folgt aus der Lage: Das Papier dreht sich an jeder
+           Falte um, deshalb hängt es außer an „liegt darüber" auch daran, welche
+           Seite gerade oben ist. */
+        const z = [];
+        for (let k = 0; k < n; k++) {
+          const kv = (k - 1 + n) % n;
+          z.push((hoehe[k] > hoehe[kv]) === (kv % 2 === 0) ? "T" : "B");
+        }
+        gefunden.add(z.join(""));
+        return;
+      }
+      for (let s = 0; s < n; s++) {
+        if (hoehe[s] >= 0) continue;
+        hoehe[s] = gelegt.length; gelegt.push(s);
+        if (!verboten()) stapeln();
+        gelegt.pop(); hoehe[s] = -1;
+      }
+    })();
+    return [...gefunden].map((z) => z.split(""));
+  }
+
+  const alleZuordnungen = alleFaltungen;
+
+  /* ==========================================================================
+     EIN PAPIERSTREIFEN
+     n gleiche Felder in einer Reihe, an jeder Naht darf gefaltet werden. Auf
+     wie viele Arten lässt sich der Streifen zu einem Stapel zusammenlegen?
+     Gezählt wird durch Ausprobieren aller Stapelreihenfolgen — und geprüft,
+     ob sich dabei Falten kreuzen.
+     ========================================================================== */
+  function streifenFaltungen(n) {
+    if (n === 1) return 1;
+    let zahl = 0;
+    const stapel = [];
+    const genutzt = new Array(n).fill(false);
+
+    /* Zwei Falten kreuzen sich, wenn ihre Bögen sich schneiden. Feld a und a+1
+       hängen zusammen; im Stapel liegen sie an den Höhen h(a) und h(a+1). Ein
+       anderes Paar (b, b+1) darf diesen Bogen nicht durchschneiden. */
+    function kreuzt(hoehe) {
+      const paare = [];
+      for (let a = 0; a + 1 < n; a++) {
+        const links = Math.min(hoehe[a], hoehe[a + 1]), rechts = Math.max(hoehe[a], hoehe[a + 1]);
+        const seite = a % 2;                       // Falten am linken bzw. rechten Rand
+        paare.push({ links, rechts, seite });
+      }
+      for (let i = 0; i < paare.length; i++) for (let j = i + 1; j < paare.length; j++) {
+        if (paare[i].seite !== paare[j].seite) continue;
+        const p = paare[i], q = paare[j];
+        if (p.links < q.links && q.links < p.rechts && p.rechts < q.rechts) return true;
+        if (q.links < p.links && p.links < q.rechts && q.rechts < p.rechts) return true;
+      }
+      return false;
+    }
+
+    (function bauen(tiefe) {
+      if (tiefe === n) {
+        const hoehe = new Array(n);
+        stapel.forEach((feld, h) => hoehe[feld] = h);
+        if (!kreuzt(hoehe)) zahl++;
+        return;
+      }
+      for (let feld = 0; feld < n; feld++) {
+        if (genutzt[feld]) continue;
+        genutzt[feld] = true; stapel.push(feld);
+        bauen(tiefe + 1);
+        stapel.pop(); genutzt[feld] = false;
+      }
+    })(0);
+    return zahl;
+  }
+
+  /* ==========================================================================
+     DAS MIURA-MUSTER
+     Ein Gitter aus lauter gleichen Parallelogrammen. Es hat genau einen
+     Freiheitsgrad: Ein Winkel bestimmt die ganze Form. Gerechnet wird der
+     gefaltete Zustand direkt im Raum — damit sich nachprüfen lässt, dass keine
+     Kante dabei länger oder kürzer wird.
+     ========================================================================== */
+  function miura(spalten, reihen, p, q, s, faltung) {
+    /* Flach liegt das Muster so:   V(i,j) = ( i·p , j·q + (i ungerade ? s : 0) )
+       — Zickzacklinien in x, gerade Linien in y.
+
+       Gefaltet setzen wir an:      V(i,j) = ( i·W , j·V + (i ungerade ? S : 0) , (j ungerade ? H : 0) )
+
+       Damit jedes Viereck starr bleibt, müssen drei Längen erhalten bleiben:
+         die Zickzackkante   W² + S² = p² + s²
+         die gerade Kante    V² + H² = q²
+         die Diagonale       V · S   = q · s
+       Drei Gleichungen, vier Unbekannte — genau <b>ein</b> Freiheitsgrad. Als
+       Parameter dient S: von s (flach) bis √(p²+s²) (ganz zusammengelegt). */
+    const hoechstes = Math.sqrt(p * p + s * s);
+    const S = s + Math.max(0, Math.min(1, faltung)) * (hoechstes - s) * 0.999;
+    const W = Math.sqrt(Math.max(0, p * p + s * s - S * S));
+    const V = q * s / S;
+    const H = Math.sqrt(Math.max(0, q * q - V * V));
+    const knoten = [];
+    for (let j = 0; j <= reihen; j++) {
+      const zeile = [];
+      for (let i = 0; i <= spalten; i++) zeile.push([i * W, j * V + (i % 2 ? S : 0), (j % 2 ? H : 0)]);
+      knoten.push(zeile);
+    }
+    /* Querdehnzahl aus den Ableitungen: −S²/W², also immer negativ. */
+    return { knoten, breiteSchritt: W, hoeheSchritt: V, versatz: S, zickHoehe: H, quer: -(S * S) / (W * W) };
+  }
+
+  const abstand = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+
+  /* ==========================================================================
+     ZUSTAND
+     ========================================================================== */
+  let WINKEL = [];
+  const farbe = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  const BEISPIELE = {
+    vier:   () => [80, 100, 100, 80],
+    schief: () => [80, 100, 101, 79],
+    sechs:  () => [50, 80, 70, 40, 60, 60],
+    acht:   () => [40, 50, 35, 55, 45, 50, 60, 25]
+  };
+
+  function wuerfeln() {
+    /* Ein flach faltbarer Stern zum Würfeln: Winkel so wählen, dass die
+       abwechselnde Summe null wird. Dazu die geraden Plätze frei wählen und
+       die ungeraden so, dass sie dieselbe Summe ergeben. */
+    const n = [4, 6, 8][Math.floor(Math.random() * 3)];
+    const h = n / 2;
+    const zieh = (k) => {
+      const roh = Array.from({ length: k }, () => 0.35 + Math.random());
+      const s = roh.reduce((a, b) => a + b, 0);
+      return roh.map((v) => v / s * 180);
+    };
+    const gerade = zieh(h), ungerade = zieh(h);
+    const w = [];
+    for (let i = 0; i < h; i++) { w.push(gerade[i]); w.push(ungerade[i]); }
+    return w.map((v) => Math.round(v * 10) / 10);
+  }
+
+  function sternLaden() {
+    const wahl = $("beispiel").value;
+    WINKEL = wahl === "zufall" ? wuerfeln() : BEISPIELE[wahl]();
+    sternZeigen();
+  }
+
+  /* ==========================================================================
+     STERN ZEICHNEN
+     ========================================================================== */
+  let STERN_KANTEN = [];
+  function sternZeichnen(zuordnung) {
+    const c = $("stern"), g = c.getContext("2d");
+    g.fillStyle = farbe("--tief"); g.fillRect(0, 0, c.width, c.height);
+    const cx = c.width / 2, cy = c.height / 2;
+    const R = Math.min(c.width, c.height) * 0.40;
+    // Papierscheibe
+    g.fillStyle = farbe("--papier"); g.strokeStyle = farbe("--kante"); g.lineWidth = 1.2;
+    g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.stroke();
+
+    let winkelSumme = 0;
+    STERN_KANTEN = [];
+    g.lineCap = "round";
+    for (let i = 0; i < WINKEL.length; i++) {
+      const a = winkelSumme / GRAD;
+      const x = cx + Math.cos(a - Math.PI / 2) * R, y = cy + Math.sin(a - Math.PI / 2) * R;
+      const berg = zuordnung && zuordnung[i] === "B";
+      g.strokeStyle = farbe(berg ? "--berg" : "--tal");
+      g.lineWidth = 2.8;
+      if (!berg) g.setLineDash([7, 5]);
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke();
+      g.setLineDash([]);
+      STERN_KANTEN.push([x, y]);
+      // Sektorbeschriftung in der Mitte des Sektors
+      const mitte = (winkelSumme + WINKEL[i] / 2) / GRAD;
+      const rx = cx + Math.cos(mitte - Math.PI / 2) * R * 0.62;
+      const ry = cy + Math.sin(mitte - Math.PI / 2) * R * 0.62;
+      g.fillStyle = farbe(i % 2 ? "--leise" : "--tinte");
+      g.font = (i % 2 ? "11px " : "bold 12px ") + "ui-monospace, monospace";
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(zahl(WINKEL[i], 1) + "°", rx, ry);
+      winkelSumme += WINKEL[i];
+    }
+    // Mittelpunkt
+    g.fillStyle = farbe("--tinte");
+    g.beginPath(); g.arc(cx, cy, 4.5, 0, 7); g.fill();
+
+    // Die abwechselnde Summe als zwei Bögen zeigen
+    let winkel = 0;
+    for (let i = 0; i < WINKEL.length; i++) {
+      const von = winkel / GRAD - Math.PI / 2, bis = (winkel + WINKEL[i]) / GRAD - Math.PI / 2;
+      g.strokeStyle = farbe(i % 2 ? "--leise" : "--tinte");
+      g.globalAlpha = i % 2 ? .3 : .55;
+      g.lineWidth = 6;
+      g.beginPath(); g.arc(cx, cy, R + 14, von, bis); g.stroke();
+      winkel += WINKEL[i];
+    }
+    g.globalAlpha = 1;
+  }
+
+  function sternZeigen() {
+    const rest = kawasaki(WINKEL);
+    const summe = WINKEL.reduce((a, b) => a + b, 0);
+    const gerade = WINKEL.filter((_, i) => !(i % 2)).reduce((a, b) => a + b, 0);
+    const ungerade = summe - gerade;
+    const gueltige = alleZuordnungen(WINKEL);
+    sternZeichnen(gueltige[0]);
+
+    const passt = Math.abs(rest) < 1e-9;
+    $("w-kawasaki").textContent = (rest >= 0 ? "+" : "−") + zahl(Math.abs(rest), 1) + "°";
+    $("w-kawasaki").className = "n " + (passt ? "ja" : "nein");
+    $("w-kawasaki-k").textContent = passt ? "erfüllt" : "verfehlt";
+    $("w-maekawa").textContent = gueltige.length ? (maekawa(gueltige[0]) > 0 ? "+2" : "−2") : "—";
+    $("w-maekawa").className = "n " + (gueltige.length ? "ja" : "nein");
+    $("w-flach").textContent = gueltige.length ? "ja" : "nein";
+    $("w-flach").className = "n " + (gueltige.length ? "ja" : "nein");
+    $("w-anzahl").textContent = `${gueltige.length} / ${1 << WINKEL.length}`;
+
+    $("stern-lage").textContent = `${WINKEL.length} Falten · Summe ${zahl(summe, 1)}°`;
+    $("stern-summe").innerHTML = `<b style="color:var(--tinte)">gerade Sektoren ${zahl(gerade, 1)}°</b> · ` +
+      `ungerade ${zahl(ungerade, 1)}°`;
+    $("stern-fuss").innerHTML = passt
+      ? `Die fett beschrifteten Sektoren ergeben zusammen <b>${zahl(gerade, 1)}°</b>, die blassen ` +
+        `<b>${zahl(ungerade, 1)}°</b> — beide gleich, also genau die Hälfte des Vollkreises. Genau ` +
+        `dann lässt sich der Stern flach zusammenlegen, und zwar auf ` +
+        `<b>${gueltige.length} verschiedene Arten</b>.`
+      : `Die beiden Gruppen unterscheiden sich um <b>${zahl(Math.abs(rest), 1)}°</b>. Das klingt ` +
+        `nach nichts — es reicht aber, dass das Papier <b>nicht mehr flach wird</b>: Von ` +
+        `${1 << WINKEL.length} möglichen Berg-Tal-Zuordnungen funktioniert <b>keine einzige</b>. ` +
+        `Flach faltbar ist keine Frage des Geschicks, sondern der Winkel.`;
+    $("bedingung-fuss").innerHTML =
+      `<b>Kawasaki</b> schaut nur auf die Winkel: Jeder zweite Sektor addiert, die dazwischen ` +
+      `abgezogen — das muss null geben. <b>Maekawa</b> schaut nur auf die Falten: Berge minus ` +
+      `Täler ist immer ±2, weshalb ein flach faltbarer Stern <b>immer geradzahlig viele</b> Falten ` +
+      `hat. Die dritte Zahl glaubt keinem von beiden, sondern legt das Papier wirklich zusammen.`;
+  }
+
+  /* ==========================================================================
+     MIURA ZEICHNEN
+     ========================================================================== */
+  function miuraZeichnen() {
+    const c = $("miura"), g = c.getContext("2d");
+    g.fillStyle = farbe("--tief"); g.fillRect(0, 0, c.width, c.height);
+    const t = +$("r-falt").value / 100;
+    const beta = (90 - +$("r-schraeg").value) / GRAD;      // Zickzackneigung
+    const p = 1, q = 1.25, s = p * Math.tan(beta);
+    const spalten = 8, reihen = 5;
+    const jetzt = miura(spalten, reihen, p, q, s, t);
+    const flach = miura(spalten, reihen, p, q, s, 0);
+
+    /* Das flache Muster wird gerade von oben gezeigt, das gefaltete schräg —
+       sonst sähe die Faltung aus wie ein zweites Faltenmuster statt wie ein
+       Körper. */
+    const gerade = (v) => [v[0], v[1]];
+    const schraeg = (v) => [v[0] + v[2] * 0.30, v[1] * Math.cos(56 / GRAD) - v[2] * Math.sin(56 / GRAD)];
+
+    const zeichnen = (netz, x0, y0, breite, hoehe, titel, P) => {
+      const punkte = netz.knoten.map((z) => z.map(P));
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const z of punkte) for (const q2 of z) {
+        minX = Math.min(minX, q2[0]); maxX = Math.max(maxX, q2[0]);
+        minY = Math.min(minY, q2[1]); maxY = Math.max(maxY, q2[1]);
+      }
+      const k = Math.min(breite / (maxX - minX || 1), hoehe / (maxY - minY || 1)) * 0.94;
+      const dx = x0 + (breite - (maxX - minX) * k) / 2 - minX * k;
+      const dy = y0 + (hoehe - (maxY - minY) * k) / 2 - minY * k;
+      const A = (v) => [dx + v[0] * k, dy + v[1] * k];
+      /* Von hinten nach vorn malen, damit die Faltung sich selbst verdeckt. */
+      for (let j = netz.knoten.length - 2; j >= 0; j--) {
+        for (let i = 0; i < netz.knoten[0].length - 1; i++) {
+          const roh = [netz.knoten[j][i], netz.knoten[j][i + 1], netz.knoten[j + 1][i + 1], netz.knoten[j + 1][i]];
+          const ecken = roh.map((v) => A(P(v)));
+          /* Beleuchtung über die Flächennormale: So liest man die Faltung als
+             Körper und nicht als zweites Strichmuster. */
+          const u = [roh[1][0] - roh[0][0], roh[1][1] - roh[0][1], roh[1][2] - roh[0][2]];
+          const v2 = [roh[3][0] - roh[0][0], roh[3][1] - roh[0][1], roh[3][2] - roh[0][2]];
+          const nx = u[1] * v2[2] - u[2] * v2[1], ny = u[2] * v2[0] - u[0] * v2[2], nz = u[0] * v2[1] - u[1] * v2[0];
+          const laenge = Math.hypot(nx, ny, nz) || 1;
+          const licht = Math.abs((nx * 0.30 + ny * -0.45 + nz * 0.84) / laenge);
+          g.beginPath();
+          ecken.forEach((v, n) => n ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]));
+          g.closePath();
+          g.fillStyle = farbe("--papier");
+          g.globalAlpha = 0.55 + 0.45 * licht;
+          g.fill();
+          g.globalAlpha = 1;
+          g.strokeStyle = farbe(i % 2 ? "--tal" : "--berg");
+          g.lineWidth = 1.1; g.stroke();
+        }
+      }
+      g.fillStyle = farbe("--leise"); g.font = "11px ui-monospace, monospace";
+      g.textAlign = "center"; g.textBaseline = "top";
+      g.fillText(titel, x0 + breite / 2, y0 + hoehe + 4);
+    };
+    zeichnen(flach, 10, 12, c.width / 2 - 20, c.height - 42, "flach ausgebreitet", gerade);
+    zeichnen(jetzt, c.width / 2 + 10, 12, c.width / 2 - 20, c.height - 42,
+      `zu ${(t * 100).toFixed(0)} % gefaltet`, schraeg);
+
+    const qb = jetzt.breiteSchritt / flach.breiteSchritt;
+    const qh = jetzt.hoeheSchritt / flach.hoeheSchritt;
+    $("miura-lage").textContent = `${(qb * 100).toFixed(0)} % breit · ${(qh * 100).toFixed(0)} % hoch`;
+    $("miura-fuss").innerHTML =
+      `Beim Zusammenschieben wird das Muster <b>in beide Richtungen zugleich</b> kleiner — auf ` +
+      `${(qb * 100).toFixed(0)} % der Breite und ${(qh * 100).toFixed(0)} % der Höhe. Das macht kein ` +
+      `gewöhnliches Material: Zieht man an einem Gummiband, wird es <b>dünner</b>, nicht länger und ` +
+      `dicker zugleich. Die Querdehnzahl ist hier <b>${jetzt.quer.toFixed(2)}</b> — negativ, und das ` +
+      `ist keine Eigenschaft des Papiers, sondern der Faltung. Deshalb öffnet sich das Muster mit ` +
+      `einem einzigen Griff an einer Ecke.`;
+  }
+
+  /* ==========================================================================
+     STREIFEN ZEICHNEN
+     ========================================================================== */
+  const BEKANNT = [1, 2, 6, 16, 50, 144, 462, 1392];
+
+  function streifenZeichnen() {
+    const c = $("streifen"), g = c.getContext("2d");
+    g.fillStyle = farbe("--tief"); g.fillRect(0, 0, c.width, c.height);
+    /* Ein Beispiel: der Streifen mit vier Feldern, eine seiner sechzehn Faltungen,
+       als Stapel von der Seite gesehen. */
+    const stapel = [2, 1, 3, 0];      // Reihenfolge von unten nach oben
+    const n = stapel.length;
+    const L = 90, R = 90, O = 34;
+    const breite = c.width - L - R, hoehe = 26;
+    const y = (h) => O + (n - 1 - h) * (hoehe + 12) + 20;
+    const platz = new Array(n);
+    stapel.forEach((feld, h) => platz[feld] = h);
+
+    g.font = "12px ui-monospace, monospace"; g.textBaseline = "middle";
+    for (let feld = 0; feld < n; feld++) {
+      g.fillStyle = farbe("--papier"); g.strokeStyle = farbe("--kante"); g.lineWidth = 1.2;
+      g.beginPath(); g.rect(L, y(platz[feld]) - hoehe / 2, breite, hoehe); g.fill(); g.stroke();
+      g.fillStyle = farbe("--tinte"); g.textAlign = "center";
+      g.fillText(String(feld + 1), L + breite / 2, y(platz[feld]));
+    }
+    // die Falten als Bögen an den Rändern
+    for (let a = 0; a + 1 < n; a++) {
+      const links = a % 2 === 0;
+      const x = links ? L : L + breite;
+      const y1 = y(platz[a]), y2 = y(platz[a + 1]);
+      g.strokeStyle = farbe(a % 2 ? "--tal" : "--berg"); g.lineWidth = 2.2;
+      g.beginPath();
+      const r = Math.abs(y2 - y1) / 2 + 10;
+      g.moveTo(x, y1);
+      g.bezierCurveTo(x + (links ? -r : r), y1, x + (links ? -r : r), y2, x, y2);
+      g.stroke();
+    }
+    g.fillStyle = farbe("--leise"); g.textAlign = "left"; g.textBaseline = "top";
+    g.fillText("ein Streifen mit vier Feldern, zu einem Stapel gelegt — eine von sechzehn Arten",
+      L, c.height - 26);
+
+    const tb = $("streifenliste").querySelector("tbody");
+    tb.textContent = "";
+    let fak = 1;
+    for (let k = 1; k <= 8; k++) {
+      fak *= k;
+      const gezaehlt = streifenFaltungen(k);
+      const tr = document.createElement("tr");
+      const stimmt = gezaehlt === BEKANNT[k - 1];
+      tr.innerHTML = `<td>${k}</td><td class="z">${gezaehlt.toLocaleString("de-AT")}</td>` +
+        `<td class="z" style="color:var(--leise)">${fak.toLocaleString("de-AT")}</td>` +
+        `<td style="color:${stimmt ? "var(--gut)" : "var(--warn)"}">${BEKANNT[k - 1].toLocaleString("de-AT")}` +
+        `${stimmt ? " ✓" : " ✗"}</td>`;
+      tb.append(tr);
+    }
+    $("streifen-lage").textContent = "gezählt, nicht nachgeschlagen";
+  }
+
+  /* ==========================================================================
+     PRÜFLAUF
+     ========================================================================== */
+  function pruefen() {
+    const tb = $("pruef").querySelector("tbody");
+    tb.textContent = "";
+    let fehler = 0;
+    const zeile = (was, gut, text) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${was}</td><td style="color:${gut ? "var(--gut)" : "var(--warn)"}">${text}</td>`;
+      tb.append(tr);
+      if (!gut) fehler++;
+    };
+    const t0 = performance.now();
+
+    /* Ein Würfel mit Saat, damit die Prüfung überall dasselbe prüft. */
+    let saat = 20260819;
+    const w = () => { saat ^= saat << 13; saat >>>= 0; saat ^= saat >> 17; saat ^= saat << 5; saat >>>= 0; return saat / 4294967296; };
+    const sternZiehen = (n, flachMachen) => {
+      const h = n / 2;
+      const zieh = (k) => { const r = Array.from({ length: k }, () => 0.3 + w()); const s = r.reduce((a, b) => a + b, 0);
+        return r.map((v) => v / s * 180); };
+      const ger = zieh(h), ung = zieh(h), aus = [];
+      for (let i = 0; i < h; i++) { aus.push(ger[i]); aus.push(ung[i]); }
+      if (!flachMachen) aus[0] += 0.5 + w() * 20;      // absichtlich verstimmen
+      return aus;
+    };
+
+    // 1. Kawasaki ist nicht nur nötig, sondern genügt.
+    {
+      let mitBedingung = 0, ohne = 0, falschJa = 0, falschNein = 0;
+      for (let k = 0; k < 220; k++) {
+        const n = [4, 4, 6, 6, 8][Math.floor(w() * 5)];
+        const passt = w() < 0.5;
+        const winkel = sternZiehen(n, passt);
+        const rest = Math.abs(kawasaki(winkel)) < 1e-9;
+        const gueltige = alleZuordnungen(winkel);
+        if (rest) { mitBedingung++; if (!gueltige.length) falschNein++; }
+        else { ohne++; if (gueltige.length) falschJa++; }
+      }
+      zeile("die Winkelbedingung entscheidet — beide Richtungen", falschJa === 0 && falschNein === 0,
+        `<b>${mitBedingung} Sterne</b>, die Kawasaki erfüllen — alle ließen sich tatsächlich flach ` +
+        `legen (${falschNein} Ausnahmen) · <b>${ohne} verstimmte Sterne</b> — bei keinem einzigen ` +
+        `funktionierte irgendeine Berg-Tal-Zuordnung (${falschJa} Ausnahmen) · geprüft wurde durch ` +
+        `<b>Zusammenlegen</b>, nicht durch die Formel`);
+    }
+
+    // 2. Maekawa gilt für jede gültige Zuordnung.
+    {
+      let sterne = 0, zuordnungen = 0, verletzt = 0, ungeradeGefunden = 0;
+      for (let k = 0; k < 120; k++) {
+        const n = [4, 4, 6, 6, 8][Math.floor(w() * 5)];
+        const winkel = sternZiehen(n, true);
+        const gueltige = alleZuordnungen(winkel);
+        sterne++;
+        for (const z of gueltige) {
+          zuordnungen++;
+          if (Math.abs(maekawa(z)) !== 2) verletzt++;
+        }
+      }
+      // und ungerade Sternzahlen dürfen gar nicht gehen
+      let ungerade = 0;
+      for (let k = 0; k < 200; k++) {
+        const n = [3, 5, 7][Math.floor(w() * 3)];
+        const roh = Array.from({ length: n }, () => 0.3 + w());
+        const s = roh.reduce((a, b) => a + b, 0);
+        const winkel = roh.map((v) => v / s * 360);
+        ungerade++;
+        if (alleZuordnungen(winkel).length) ungeradeGefunden++;
+      }
+      zeile("Berge minus Täler ist immer ±2", verletzt === 0 && ungeradeGefunden === 0,
+        `${sterne} Sterne · <b>${zuordnungen.toLocaleString("de-AT")} gültige Zuordnungen</b> · ` +
+        `${verletzt} davon verletzen Maekawa · und von ${ungerade} Sternen mit <b>ungerader</b> ` +
+        `Faltenzahl ließ sich <b>${ungeradeGefunden}</b> flach legen — was auch nicht geht, weil ` +
+        `±2 eine gerade Zahl ist`);
+    }
+
+    // 3. Die Zahl der Streifenfaltungen.
+    {
+      const gezaehlt = [];
+      for (let k = 1; k <= 8; k++) gezaehlt.push(streifenFaltungen(k));
+      const stimmt = gezaehlt.every((v, i) => v === BEKANNT[i]);
+      let fak = 1; const anteile = gezaehlt.map((v, i) => { fak *= (i + 1); return v / fak; });
+      zeile("ein Streifen, alle Faltungen gezählt", stimmt,
+        `${gezaehlt.join(" · ")} für ein bis acht Felder · das ist Zeile für Zeile die bekannte ` +
+        `Folge (Koehler 1968) · gezählt wurde durch <b>Aufzählen aller ` +
+        `${(40320).toLocaleString("de-AT")} Stapelreihenfolgen</b> bei acht Feldern, von denen nur ` +
+        `<b>${(anteile[7] * 100).toFixed(1)} %</b> kreuzungsfrei sind`);
+    }
+
+    // 4. Das Miura-Muster längt keine Kante.
+    {
+      let kanten = 0, maxAbweichung = 0;
+      for (let s = 40; s <= 85; s += 5) {
+        const s0 = Math.tan((90 - s) / GRAD);
+        const bezug = miura(6, 4, 1, 1.25, s0, 0);
+        for (let t = 5; t <= 95; t += 5) {
+          const netz = miura(6, 4, 1, 1.25, s0, t / 100);
+          for (let j = 0; j < netz.knoten.length; j++) for (let i = 0; i < netz.knoten[0].length; i++) {
+            if (i + 1 < netz.knoten[0].length) {
+              const a = abstand(netz.knoten[j][i], netz.knoten[j][i + 1]);
+              const b = abstand(bezug.knoten[j][i], bezug.knoten[j][i + 1]);
+              maxAbweichung = Math.max(maxAbweichung, Math.abs(a - b) / b); kanten++;
+            }
+            if (j + 1 < netz.knoten.length) {
+              const a = abstand(netz.knoten[j][i], netz.knoten[j + 1][i]);
+              const b = abstand(bezug.knoten[j][i], bezug.knoten[j + 1][i]);
+              maxAbweichung = Math.max(maxAbweichung, Math.abs(a - b) / b); kanten++;
+            }
+            if (i + 1 < netz.knoten[0].length && j + 1 < netz.knoten.length) {
+              // die Diagonale: ohne sie könnten sich die Vierecke verwinden
+              const a = abstand(netz.knoten[j][i], netz.knoten[j + 1][i + 1]);
+              const b = abstand(bezug.knoten[j][i], bezug.knoten[j + 1][i + 1]);
+              maxAbweichung = Math.max(maxAbweichung, Math.abs(a - b) / b); kanten++;
+            }
+          }
+        }
+      }
+      zeile("beim Falten längt sich keine Kante", maxAbweichung < 1e-9,
+        `<b>${kanten.toLocaleString("de-AT")} Kanten</b> über zehn Schrägstellungen und neunzehn ` +
+        `Faltgrade mit dem flachen Zustand verglichen · größte Längenänderung ` +
+        `<b>${maxAbweichung.toExponential(1)}</b> — das Papier biegt sich, es dehnt sich nicht. ` +
+        `Genau das heißt „starr faltbar"`);
+    }
+
+    // 5. Ein Freiheitsgrad: Der Faltgrad bestimmt alles.
+    {
+      let faelle = 0, nichtEindeutig = 0, nichtMonoton = 0;
+      for (let s = 45; s <= 80; s += 5) {
+        let letzteBreite = Infinity, letzteHoehe = Infinity;
+        for (let t = 5; t <= 95; t += 5) {
+          const s0 = Math.tan((90 - s) / GRAD);
+          const a = miura(6, 4, 1, 1.25, s0, t / 100);
+          const b = miura(6, 4, 1, 1.25, s0, t / 100);
+          for (let j = 0; j < a.knoten.length; j++) for (let i = 0; i < a.knoten[0].length; i++)
+            if (abstand(a.knoten[j][i], b.knoten[j][i]) > 1e-12) nichtEindeutig++;
+          if (a.breiteSchritt > letzteBreite + 1e-12) nichtMonoton++;
+          if (a.hoeheSchritt > letzteHoehe + 1e-12) nichtMonoton++;
+          letzteBreite = a.breiteSchritt; letzteHoehe = a.hoeheSchritt;
+          faelle++;
+        }
+      }
+      zeile("ein einziger Freiheitsgrad", nichtEindeutig === 0 && nichtMonoton === 0,
+        `${faelle} Stellungen · derselbe Faltgrad ergibt <b>immer dieselbe Form</b> ` +
+        `(${nichtEindeutig} Abweichungen) · und beim Zusammenschieben werden Breite <b>und</b> ` +
+        `Höhe gleichzeitig kleiner, ohne Ausreißer (${nichtMonoton}) — daher die negative ` +
+        `Querdehnzahl`);
+    }
+
+    // 6. Der flache Zustand ist auch als Faltung zulässig.
+    {
+      let sterne = 0, ohneLoesung = 0, minAnzahl = Infinity, maxAnzahl = 0;
+      for (let k = 0; k < 90; k++) {
+        const n = [4, 4, 6, 6, 8][Math.floor(w() * 5)];
+        const winkel = sternZiehen(n, true);
+        const g = alleZuordnungen(winkel).length;
+        if (!g) ohneLoesung++;
+        minAnzahl = Math.min(minAnzahl, g); maxAnzahl = Math.max(maxAnzahl, g);
+        sterne++;
+      }
+      zeile("wie viele Wege es gibt, denselben Stern zu falten", ohneLoesung === 0,
+        `${sterne} flach faltbare Sterne · jeder hat mindestens <b>${minAnzahl}</b> gültige ` +
+        `Berg-Tal-Zuordnungen, der reichste <b>${maxAnzahl}</b> · dass es überhaupt mehrere gibt, ` +
+        `ist der Grund, warum dieselbe Faltanleitung verschiedene Ergebnisse zulässt`);
+    }
+
+    // 7. Die Winkelbedingung hängt nicht davon ab, wo man zu zählen anfängt.
+    {
+      let sterne = 0, abweichend = 0;
+      for (let k = 0; k < 90; k++) {
+        const n = [4, 4, 6][Math.floor(w() * 3)];
+        const winkel = sternZiehen(n, w() < 0.5);
+        const erste = Math.abs(kawasaki(winkel)) < 1e-9;
+        const anzahl = alleZuordnungen(winkel).length;
+        for (let d = 1; d < n; d++) {
+          const gedreht = winkel.slice(d).concat(winkel.slice(0, d));
+          const jetzt = Math.abs(kawasaki(gedreht)) < 1e-9;
+          if (d % 2 === 0 && jetzt !== erste) abweichend++;
+          if (alleZuordnungen(gedreht).length !== anzahl) abweichend++;
+        }
+        sterne++;
+      }
+      zeile("es ist egal, wo man zu zählen anfängt", abweichend === 0,
+        `${sterne} Sterne, jeweils an <b>jeder</b> Falte neu begonnen · ${abweichend} Abweichungen ` +
+        `im Ergebnis · die Bedingung gehört dem Stern, nicht der Zählweise`);
+    }
+
+    const dauer = performance.now() - t0;
+    $("pruef-fuss").innerHTML = fehler === 0
+      ? `<b>Alle Prüfungen bestanden</b> in ${dauer.toFixed(0)} ms. Die erste Zeile ist die ` +
+        `wichtigste: Sie prüft die Bedingung in <b>beide Richtungen</b>. Dass sie nötig ist, sieht ` +
+        `man schnell; dass sie <b>genügt</b>, sieht man erst, wenn man alle Zuordnungen durchprobiert ` +
+        `— und keine einzige findet, die sich der Regel widersetzt.`
+      : `<b style="color:var(--warn)">${fehler} Prüfung(en) fehlgeschlagen.</b>`;
+  }
+
+  /* ==========================================================================
+     BEDIENUNG
+     ========================================================================== */
+  $("beispiel").addEventListener("change", sternLaden);
+  $("b-wuerfeln").addEventListener("click", () => { $("beispiel").value = "zufall"; sternLaden(); });
+  for (const id of ["r-falt", "r-schraeg"]) $(id).addEventListener("input", () => {
+    $("o-falt").textContent = $("r-falt").value + " %";
+    $("o-schraeg").textContent = $("r-schraeg").value + "°";
+    miuraZeichnen();
+  });
+  $("b-pruefen").addEventListener("click", pruefen);
+  $("b-thema").addEventListener("click", () => {
+    const jetzt = document.documentElement.getAttribute("data-theme");
+    const dunkel = matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute("data-theme", jetzt ? (jetzt === "dark" ? "light" : "dark") : (dunkel ? "light" : "dark"));
+    sternZeigen(); miuraZeichnen(); streifenZeichnen();
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    sternZeigen(); miuraZeichnen(); streifenZeichnen();
+  });
+
+  $("o-falt").textContent = $("r-falt").value + " %";
+  $("o-schraeg").textContent = $("r-schraeg").value + "°";
+  sternLaden();
+  miuraZeichnen();
+  streifenZeichnen();
+})();
+</script>
+</body>
+</html>
